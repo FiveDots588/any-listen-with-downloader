@@ -129,6 +129,8 @@ const defaultSetting: AnyListen.AppSetting = {
 
   'backup.backupPath': '',
 
+  'cache.path': '',
+
   'download.savePath': '',
   'download.fileName': '%name% - %singer%',
   'download.concurrency': 3,

@@ -620,6 +620,11 @@ declare global {
       'backup.backupPath': string
 
       /**
+       * 缓存目录，留空时使用默认目录
+       */
+      'cache.path': string
+
+      /**
        * 主题id
        */
       'theme.id': string

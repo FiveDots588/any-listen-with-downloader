@@ -1,9 +1,11 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, type Dirent } from 'node:fs'
+import fs from 'node:fs/promises'
 import path from 'node:path'
 
 import { initCommon } from '@any-listen/app/common'
 // import { navigationUrlWhiteList } from '@common/config'
 import { initDeviceId } from '@any-listen/app/common/deviceId'
+import { proxyServerState } from '@any-listen/app/modules/proxyServer/state'
 import { DEFAULT_LANG, URL_SCHEME_RXP } from '@any-listen/common/constants'
 import { isUrl } from '@any-listen/common/utils'
 import { parseEnvParams } from '@any-listen/nodejs/env'
@@ -22,6 +24,113 @@ import { setSkipTrayQuit } from './actions'
 import { initAppSetting, saveSetting } from './data'
 import { appEvent } from './event'
 import { appState } from './state'
+
+const isSubPath = (parent: string, child: string) => {
+  const relative = path.relative(parent, child)
+  return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
+}
+
+const moveDirContent = async (sourceDir: string, targetDir: string) => {
+  await checkAndCreateDir(targetDir)
+  let entries: Dirent[]
+  try {
+    entries = await fs.readdir(sourceDir, { withFileTypes: true })
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return
+    throw err
+  }
+  for (const entry of entries) {
+    const sourcePath = path.join(sourceDir, entry.name)
+    const targetPath = path.join(targetDir, entry.name)
+    try {
+      if (entry.isDirectory()) {
+        await moveDirContent(sourcePath, targetPath)
+        await fs.rmdir(sourcePath)
+      } else {
+        try {
+          await fs.rename(sourcePath, targetPath)
+        } catch {
+          // 跨磁盘分区等场景下 rename 会失败，改用复制后删除
+          await fs.copyFile(sourcePath, targetPath)
+          await fs.unlink(sourcePath)
+        }
+      }
+    } catch (err) {
+      log.error(`Failed to move cache file "${sourcePath}":`, err)
+    }
+  }
+}
+
+// Chromium 会在 sessionData 目录下生成这些缓存目录（含各分区的缓存），
+// 切换缓存目录时需要一并迁移
+const SESSION_CACHE_DIR_NAMES = [
+  'Cache',
+  'Code Cache',
+  'GPUCache',
+  'DawnCache',
+  'DawnGraphiteCache',
+  'DawnWebGPUCache',
+  'ShaderCache',
+  'GrShaderCache',
+  'blob_storage',
+  'Partitions',
+  'Shared Dictionary',
+  'Service Worker',
+]
+const SESSION_DATA_DIR_NAME = 'sessionData'
+
+/**
+ * 同步读取设置中的缓存目录
+ * 需要在 app ready 前确定 sessionData 路径，因此这里直接读取配置文件
+ */
+const getConfiguredCachePath = () => {
+  try {
+    const config = JSON.parse(readFileSync(path.join(appState.dataPath, 'config.json'), 'utf8')) as {
+      setting?: Partial<AnyListen.AppSetting>
+    }
+    return config.setting?.['cache.path']?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * 将旧的 sessionData 目录中的缓存文件迁移到新目录
+ */
+const migrateSessionCache = async (sourceDir: string, targetDir: string) => {
+  if (sourceDir.toLowerCase() === targetDir.toLowerCase()) return
+  for (const name of SESSION_CACHE_DIR_NAMES) {
+    const sourcePath = path.join(sourceDir, name)
+    if (!existsSync(sourcePath)) continue
+    if (isSubPath(sourcePath, targetDir) || isSubPath(targetDir, sourcePath)) continue
+    await moveDirContent(sourcePath, path.join(targetDir, name))
+    await fs.rmdir(sourcePath).catch(() => {})
+  }
+}
+
+/**
+ * 切换缓存目录，并将原目录中的缓存文件移动到新目录
+ * @param cachePath 新的缓存目录，留空时使用默认目录
+ */
+export const changeCachePath = async (cachePath: string) => {
+  const oldPath = path.resolve(appState.cacheDataPath)
+  const newPath = cachePath ? path.resolve(cachePath) : path.join(appState.dataPath, 'cache')
+  if (newPath.toLowerCase() === oldPath.toLowerCase()) return true
+  try {
+    await checkAndCreateDir(newPath)
+  } catch (err) {
+    log.error('Failed to create cache path:', err)
+    return false
+  }
+  if (!isSubPath(oldPath, newPath) && !isSubPath(newPath, oldPath)) {
+    await moveDirContent(oldPath, newPath)
+    await fs.rmdir(oldPath).catch(() => {})
+  }
+  appState.cacheDataPath = newPath
+  proxyServerState.cacheDir = path.join(newPath, 'proxy')
+  await checkAndCreateDir(proxyServerState.cacheDir)
+  return true
+}
 
 export const initState = () => {
   const envParams = parseEnvParams<AnyListen.CmdParams>()
@@ -106,9 +215,32 @@ export const setUserDataPath = async () => {
 
   appState.cacheDataPath = `${appState.dataPath}/cache`
   appState.tempDataPath = `${appState.dataPath}/temp`
+
+  // Chromium 的缓存（Cache、Code Cache、GPUCache、Partitions 等）默认存放在 userData 下，
+  // 需要在 app ready 前通过 sessionData 路径重定向到自定义缓存目录
+  let sessionDataPath = ''
+  const cachePath = getConfiguredCachePath()
+  if (cachePath) {
+    const targetPath = path.join(path.resolve(cachePath), SESSION_DATA_DIR_NAME)
+    try {
+      // 这里必须同步创建目录并设置路径，避免 app ready 之后设置失效
+      mkdirSync(targetPath, { recursive: true })
+      app.setPath('sessionData', targetPath)
+      sessionDataPath = targetPath
+    } catch (err) {
+      log.error('Failed to set custom session data path:', err)
+    }
+  }
+
   await checkAndCreateDir(appState.dataPath)
   await checkAndCreateDir(appState.cacheDataPath)
   await checkAndCreateDir(appState.tempDataPath)
+
+  if (sessionDataPath) {
+    await migrateSessionCache(userDataPath, sessionDataPath).catch((err) => {
+      log.error('Failed to migrate session cache:', err)
+    })
+  }
 }
 
 export const registerDeeplink = () => {
@@ -302,6 +434,12 @@ export const initAppEnv = async () => {
     initDeviceId(appState.dataPath),
     initAppSetting().then((res) => res.setting),
   ])
+  const cachePath = appState.appSetting['cache.path'].trim()
+  if (cachePath) {
+    await changeCachePath(cachePath).catch((err) => {
+      log.error('Failed to use custom cache path:', err)
+    })
+  }
   if (import.meta.env.VITE_IS_MAC) {
     appState.envParams.cmdParams.dt = true
   } else {

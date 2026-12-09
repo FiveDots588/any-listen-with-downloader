@@ -66,8 +66,8 @@
       {
         to: '/download',
         name: $t('download'),
-        icon: '#icon-download-2',
-        iconSize: '0 0 425.2 425.2',
+        icon: '#icon-software_installer',
+        iconSize: '0 0 24 24',
         enable: true,
       },
       {

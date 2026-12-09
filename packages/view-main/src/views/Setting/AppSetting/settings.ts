@@ -500,6 +500,14 @@ export const settings: SettingListSection[] = [
             ] satisfies Array<{ value: AnyListen.AppSetting['tray.themeId']; name: keyof Message }>,
           }
         : null,
+      import.meta.env.VITE_IS_DESKTOP
+        ? {
+            field: 'cache.path',
+            name: 'settings.other.cache_path',
+            description: 'settings.other.cache_path_desc',
+            type: 'folder',
+          }
+        : null,
       {
         name: 'settings.other.resource_cache',
         type: 'component',

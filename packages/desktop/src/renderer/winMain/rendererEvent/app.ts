@@ -3,7 +3,7 @@ import { exportData, importData } from '@any-listen/app/modules/backup'
 import { logs } from '@any-listen/app/modules/logs'
 import { proxyServerState } from '@any-listen/app/modules/proxyServer/state'
 
-import { appState, updateSetting } from '@/app'
+import { appState, changeCachePath, updateSetting } from '@/app'
 import { quit } from '@/app/actions'
 import { executeCommand } from '@/modules/command'
 import { clipboardReadText, clipboardWriteText, exitApp, openDirInExplorer, openUrl } from '@/shared/electron'
@@ -37,6 +37,10 @@ export const createExposeApp = () => {
       return appState.appSetting
     },
     async setSetting(event, setting) {
+      const cachePath = setting['cache.path']
+      if (cachePath != null && cachePath !== appState.appSetting['cache.path']) {
+        if (!(await changeCachePath(cachePath))) return
+      }
       updateSetting(setting)
     },
     async inited() {
