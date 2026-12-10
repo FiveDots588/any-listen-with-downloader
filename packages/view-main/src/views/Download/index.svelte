@@ -54,18 +54,19 @@
             <div class="progress-bar">
               <div class="progress-inner" style={`width:${Math.max(0, item.progress)}%`}></div>
             </div>
-            <div class="meta">
-              <span>{Math.max(0, item.progress)}%</span>
-              {#if isActive(item) && item.total}
-                <span>{sizeFormate(item.downloaded)}/{sizeFormate(item.total)}</span>
-              {/if}
-              {#if item.status === 'run' && item.speed}
-                <span>{item.speed}/s</span>
-              {:else}
-                <span>{item.statusText}</span>
-              {/if}
-            </div>
           {/if}
+          <div class="meta">
+            <span class="progress-text">{Math.max(0, item.progress)}%</span>
+            {#if item.total || item.downloaded}
+              <span class="size">{sizeFormate(item.total || item.downloaded)}</span>
+            {/if}
+            {#if item.status === 'run' && item.speed}
+              <span>{item.speed}/s</span>
+            {:else if item.status !== 'completed' && item.status !== 'error'}
+              <span>{item.statusText}</span>
+            {/if}
+            <span class="path" title={item.metadata.filePath}>{item.metadata.filePath || '-'}</span>
+          </div>
         </div>
         <div class="ops">
           {#if isActive(item)}
@@ -168,6 +169,17 @@
     gap: 10px;
     font-size: 12px;
     color: var(--color-font-label);
+  }
+  .progress-text,
+  .size {
+    flex: none;
+  }
+  .path {
+    flex: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .status {
     font-size: 13px;
