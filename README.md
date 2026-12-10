@@ -25,6 +25,31 @@ Grab the latest release and install it from: [https://github.com/any-listen/any-
 
 You can deploy it directly to your server, or use Docker for deployment. See the [guide](./docs/docker-server.md) for deployment steps, environment variables, and build from source code.
 
+## Music Downloads
+
+Download online songs from any song list:
+
+- Select songs and click the download button in the list header, or right-click one or more songs and choose **Download**. Only online songs can be downloaded; local songs are skipped.
+- Downloading requires an extension that provides music URLs (install one from the Extension Manager first).
+
+Configure downloads under **Settings → Download**:
+
+- **Download save folder**: leave empty to use the default folder (the system Downloads folder on the desktop version, and the `download` folder under the app data directory for the Web version).
+- **File naming**: `%name% - %singer%`, `%singer% - %name%`, or `%name%`.
+- **Concurrent download tasks**: 1, 2, 3 (default) or 5.
+- Download quality follows the **Preferred quality** selected under **Settings → Player**.
+
+Open the **Download** page from the sidebar to view the progress, speed, downloaded size and status of each task. You can pause/resume tasks, retry failed tasks, open the containing folder (desktop version, completed tasks only), remove tasks, or clear the whole list. Download tasks are persisted, and unfinished tasks continue after the app restarts.
+
+## Cache Settings
+
+On the desktop version, the cache folder can be changed under **Settings → Other → Cache folder**:
+
+- Leave empty to use the default folder (`AnyListenDatas/cache` under the app data directory).
+- Song/resource proxy cache is stored in `<cache folder>/proxy`.
+- Chromium browser cache (`Cache`, `Code Cache`, `GPUCache`, and per-partition cover image caches under `Partitions`, etc.) is also moved to `<cache folder>/sessionData`.
+- Resource cache migrates immediately after the folder is changed, while browser cache takes effect only after restarting the app. Existing cache files are moved to the new folder.
+
 ## Contributing
 
 PRs are welcome! To ensure your PR can be merged smoothly, please note the following:
