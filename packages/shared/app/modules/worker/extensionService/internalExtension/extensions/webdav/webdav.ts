@@ -10,6 +10,9 @@ import { hostContext, logcat } from './shared'
 import { debugLog, getEnabledCache, savePassword } from './utils'
 
 const cache = createCache({ max: 80, ttl: 60 * 1000, updateAgeOnGet: true })
+// 解析失败或无封面结果的短时负缓存，避免短时间内重复读取同一文件的元数据
+const negativeCache = createCache({ max: 200, ttl: 30 * 1000 })
+const getNegativeCacheKey = (path: string, type: 'meta' | 'full' | 'pic') => `${type}:${path}`
 
 export interface WebDAVClientOptions {
   url: string
@@ -107,6 +110,8 @@ const nextLenMap = {
 }
 const MAX_META_LENGTH = 128 * 1024
 const MAX_TAG_SIZE = nextLenMap[192 * 1024] * 3
+// 单次元数据解析累积数据的硬上限，超过后直接放弃，避免异常文件导致无限读取
+const MAX_PARSE_DATA_LENGTH = MAX_TAG_SIZE + 512 * 1024
 const requestParseMetadata = async ({
   webDAVClient,
   path,
@@ -131,12 +136,20 @@ const requestParseMetadata = async ({
   ext?: string
 }) => {
   if (cache.has(path)) return cache.get<ReturnType<typeof parseBufferMetadata>>(path)!
-  let nextLength = nextLenMap[preLength]
+  const useTagSize = !!tagSize
+  let nextLength: number | undefined
   if (tagSize) {
     nextLength = tagSize
-  } else if (!nextLength || (isMetaOnly && emptyMeta && nextLength > MAX_META_LENGTH)) return null
+  } else {
+    nextLength = nextLenMap[preLength]
+    if (!nextLength || (isMetaOnly && emptyMeta && nextLength > MAX_META_LENGTH)) return null
+  }
+  // 没有读取到新的数据区间，继续请求只会重复同一段内容，直接退出
+  if (nextLength <= preLength) return null
+  if (data.length >= MAX_PARSE_DATA_LENGTH) return null
   void debugLog(`try length: ${nextLength}`)
   data = Buffer.concat([data, await webDAVClient.getPartial(path, preLength, nextLength - 1)]) // first 8k
+  if (data.length > MAX_PARSE_DATA_LENGTH) return null
   const metaHead = await parseBufferMetadata(data, mimeType, ext).catch((err: Error) => {
     void debugLog(`parseBufferMetadata error: ${err.message}`)
     if (err.message.includes('exceeds remaining file')) {
@@ -152,12 +165,14 @@ const requestParseMetadata = async ({
     return null
   })
   if (metaHead) {
-    if (metaHead.name || metaHead.singer || metaHead.albumName) {
+    if (metaHead.name || metaHead.singer || metaHead.albumName || (!isMetaOnly && metaHead.pic)) {
       if (needCache) cache.set(path, metaHead)
       return metaHead
     }
     emptyMeta = true
   }
+  // 已经按标签大小完整读取过一次，仍未解析出元数据，停止重试，避免复用 tagSize 反复请求同一区间
+  if (useTagSize) return null
   return requestParseMetadata({
     webDAVClient,
     path,
@@ -180,10 +195,17 @@ const handleParseMetadata = async (opts: {
   needCache?: boolean
 }) => {
   if (cache.has(opts.path)) return cache.get<ReturnType<typeof parseBufferMetadata>>(opts.path)!
+  const negativeKey = getNegativeCacheKey(opts.path, opts.isMetaOnly ? 'meta' : 'full')
+  if (negativeCache.has(negativeKey)) return null
   if (requestParseMetadataPromises.has(opts.path)) return requestParseMetadataPromises.get(opts.path)!
-  const promise = requestParseMetadata(opts).finally(() => {
-    requestParseMetadataPromises.delete(opts.path)
-  })
+  const promise = requestParseMetadata(opts)
+    .then((meta) => {
+      if (!meta) negativeCache.set(negativeKey, 1)
+      return meta
+    })
+    .finally(() => {
+      requestParseMetadataPromises.delete(opts.path)
+    })
   requestParseMetadataPromises.set(opts.path, promise)
   return promise
 }
@@ -261,6 +283,16 @@ const getDirNamePic = async (webDAVClient: WebDAVClient, path: string) => {
   return null
 }
 export const getMusicPic = async (options: WebDAVClientOptions, path: string) => {
+  const negativeKey = getNegativeCacheKey(path, 'pic')
+  if (negativeCache.has(negativeKey)) throw new Error('get pic failed')
+  try {
+    return await getMusicPicInternal(options, path)
+  } catch (err) {
+    negativeCache.set(negativeKey, 1)
+    throw err
+  }
+}
+const getMusicPicInternal = async (options: WebDAVClientOptions, path: string) => {
   const webDAVClient = createWebDAVClient(options)
   let pic = await getDirNamePic(webDAVClient, path)
   if (pic) return pic
