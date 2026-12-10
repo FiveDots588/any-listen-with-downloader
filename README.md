@@ -35,11 +35,11 @@ Download online songs from any song list:
 Configure downloads under **Settings → Download**:
 
 - **Download save folder**: leave empty to use the default folder (the system Downloads folder on the desktop version, and the `download` folder under the app data directory for the Web version).
-- **File naming**: `%name% - %singer%`, `%singer% - %name%`, or `%name%`.
+- **File naming**: choose **Song - Artist**, **Artist - Song**, or **Song only**; options are shown as readable labels.
+- **Download quality**: an independent option with 128k (default), 320k, FLAC, FLAC 24-bit, Atmos, or Master. It no longer follows the **Preferred quality** under **Settings → Player**.
 - **Concurrent download tasks**: 1, 2, 3 (default) or 5.
-- Download quality follows the **Preferred quality** selected under **Settings → Player**.
 
-Open the **Download** page from the sidebar to view the progress, speed, downloaded size and status of each task. You can pause/resume tasks, retry failed tasks, open the containing folder (desktop version, completed tasks only), remove tasks, or clear the whole list. Download tasks are persisted, and unfinished tasks continue after the app restarts.
+Open the **Download** page from the sidebar to view the progress percentage, file size, save path, speed and status of each task. You can pause/resume tasks, retry failed tasks, open the containing folder (desktop version, completed tasks only), remove tasks, or clear the whole list. Download tasks are persisted, and unfinished tasks continue after the app restarts.
 
 ## Cache Settings
 
@@ -49,6 +49,10 @@ On the desktop version, the cache folder can be changed under **Settings → Oth
 - Song/resource proxy cache is stored in `<cache folder>/proxy`.
 - Chromium browser cache (`Cache`, `Code Cache`, `GPUCache`, and per-partition cover image caches under `Partitions`, etc.) is also moved to `<cache folder>/sessionData`.
 - Resource cache migrates immediately after the folder is changed, while browser cache takes effect only after restarting the app. Existing cache files are moved to the new folder.
+
+## Other Improvements
+
+- Reading song metadata (title, artist, cover, etc.) from WebDAV remote lists no longer repeatedly requests or re-downloads whole songs: files that fail to parse are skipped for a short while and parsing has a size cap. Partial (Range) requests are hardened too—when a server ignores Range and returns the whole file, only the requested slice is kept locally.
 
 ## Contributing
 
