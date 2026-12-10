@@ -133,6 +133,7 @@ const defaultSetting: AnyListen.AppSetting = {
 
   'download.savePath': '',
   'download.fileName': '%name% - %singer%',
+  'download.quality': '128k',
   'download.concurrency': 3,
 
   'onlineResource.enable': false,

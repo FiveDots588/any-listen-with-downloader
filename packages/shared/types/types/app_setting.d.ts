@@ -562,6 +562,11 @@ declare global {
       'download.fileName': '%name% - %singer%' | '%singer% - %name%' | '%name%'
 
       /**
+       * 下载音质
+       */
+      'download.quality': AnyListen.Music.Quality
+
+      /**
        * 同时下载任务数
        */
       'download.concurrency': number

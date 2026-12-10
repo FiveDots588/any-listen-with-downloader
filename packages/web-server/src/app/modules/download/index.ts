@@ -15,7 +15,7 @@ export const initDownload = async () => {
       return appState.appSetting['download.savePath'] || path.join(appState.dataPath, 'download')
     },
     getFileName: () => appState.appSetting['download.fileName'],
-    getDefaultQuality: () => appState.appSetting['player.playQuality'],
+    getDefaultQuality: () => appState.appSetting['download.quality'],
     getConcurrency: () => appState.appSetting['download.concurrency'],
     getProxy() {
       const { host, port } = appState.proxy

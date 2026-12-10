@@ -351,6 +351,19 @@ export const settings: SettingListSection[] = [
         ] satisfies Array<{ value: AnyListen.AppSetting['download.fileName']; name: keyof Message }>,
       },
       {
+        field: 'download.quality',
+        name: 'settings.download.quality',
+        type: 'radio',
+        enum: (
+          ['128k', '320k', 'flac', 'flac24bit', 'dolby', 'master'] satisfies Array<
+            Exclude<AnyListen.Music.Quality, 'wav' | '192k'>
+          >
+        ).map((l) => ({
+          value: l,
+          name: `settings.player.music_quality_${l}` as keyof Message,
+        })) satisfies Array<{ value: AnyListen.AppSetting['download.quality']; name: keyof Message }>,
+      },
+      {
         field: 'download.concurrency',
         name: 'settings.download.concurrency',
         type: 'radio',
