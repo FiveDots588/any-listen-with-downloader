@@ -5,6 +5,7 @@ import { i18n } from '@/i18n'
 import { appEvent, appState } from '../app'
 import { checkUpdate, downloadUpdate, initUpdate, restartUpdate } from './electronUpdate'
 import { request } from './request'
+import { getUpdateVersionFileUrls } from './updateMirror'
 import { compareVersions, sleep } from './utils'
 
 interface EventTypes {
@@ -49,15 +50,6 @@ class UpdateEvent {
   }
 }
 
-const repoOwner = 'FiveDots588'
-const repoName = 'any-listen-with-downloader'
-const address = [
-  [`https://raw.githubusercontent.com/${repoOwner}/${repoName}/feat/music-download/packages/desktop/publish/version.json`, 'direct'],
-  [`https://cdn.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
-  [`https://fastly.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
-  [`https://gcore.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
-] as const
-
 const getDirectInfo = async (url: string) => {
   return request<Partial<AnyListen.UpdateInfo>>(url).then(({ body }) => {
     if (body.version == null) throw new Error('failed')
@@ -65,14 +57,16 @@ const getDirectInfo = async (url: string) => {
   })
 }
 
-export const getUpdateInfo = async (index = 0): Promise<AnyListen.UpdateInfo> => {
-  const [url] = address[index]
-
-  return getDirectInfo(url).catch(async (err: Error) => {
+const getUpdateInfoFrom = async (address: string[], index = 0): Promise<AnyListen.UpdateInfo> => {
+  return getDirectInfo(address[index]).catch(async (err: Error) => {
     index++
     if (index >= address.length) throw err
-    return getUpdateInfo(index)
+    return getUpdateInfoFrom(address, index)
   })
+}
+
+export const getUpdateInfo = async (): Promise<AnyListen.UpdateInfo> => {
+  return getUpdateInfoFrom(getUpdateVersionFileUrls())
 }
 
 export class Update extends UpdateEvent {

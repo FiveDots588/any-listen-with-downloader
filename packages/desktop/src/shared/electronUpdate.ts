@@ -4,10 +4,14 @@ import { autoUpdater } from 'electron-updater'
 import { appActions, appEvent } from '@/app'
 import { log } from '@/shared/log'
 
+import { updateFeedOptions } from './updateMirror'
+
 import type { Update } from './update'
 
 autoUpdater.logger = log
 autoUpdater.autoDownload = false
+// 使 Release 的检查与安装包下载都使用「扩展设置」中的 GitHub 镜像（未配置镜像时保持直连）
+autoUpdater.setFeedURL(updateFeedOptions)
 // autoUpdater.forceDevUpdateConfig = true
 
 // log.info('App starting...')

@@ -7,6 +7,7 @@
   import Loading from '@/components/base/Loading.svelte'
   import Empty from '@/components/material/Empty.svelte'
   import { pushRoute } from '@/modules/resource/actions'
+  import { tick, untrack } from 'svelte'
 
   let {
     list,
@@ -25,11 +26,23 @@
     sId: string
     onreload?: () => void
   } = $props()
+
+  let domList = $state<HTMLUListElement | null>(null)
+  let lastPage = untrack(() => listInfo.page)
+  $effect(() => {
+    const page = listInfo.page
+    if (page === lastPage) return
+    lastPage = page
+    // 翻页后回到列表顶部，避免沿用上一页的浏览位置
+    void tick().then(() => {
+      domList?.scrollTo({ top: 0 })
+    })
+  })
 </script>
 
 <div class="songlist-list">
   <div class="list-container">
-    <ul {@attach verticalScrollbar({ offset: '0.22rem' })}>
+    <ul bind:this={domList} {@attach verticalScrollbar({ offset: '0.22rem' })}>
       {#each list as item (item.id)}
         <ListItem {item} {sId} />
       {/each}

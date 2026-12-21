@@ -34,6 +34,7 @@
     searchInfo.source = source!.id
     let sourceId = searchInfo.source
     if (text != null) searchInfo.text = text
+    const isPageChanged = listInfo.page !== page
     listInfo.page = page
     requestParams = [page, searchInfo.text]
     const searchId = generateId()
@@ -63,6 +64,11 @@
               musicList?.setScrollIndex(idx, false)
             }
             replaceRoute(location, q)
+          })
+        } else if (isPageChanged) {
+          // 翻页后回到列表顶部，避免沿用上一页的浏览位置
+          void tick().then(() => {
+            musicList?.setScrollPosition(0)
           })
         }
       })

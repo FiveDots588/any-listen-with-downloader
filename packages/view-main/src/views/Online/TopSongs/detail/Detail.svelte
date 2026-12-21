@@ -40,6 +40,7 @@
     let sourceId = searchInfo.source
     if (id != null) searchInfo.id = id
     if (date != null) searchInfo.date = date
+    const isPageChanged = listInfo.page !== page
     listInfo.page = page
     listInfo.loading = true
     const { promise, total } = detail(extId, sourceId, searchInfo.id, searchInfo.date, page, listInfo.limit)
@@ -65,6 +66,11 @@
               musicList?.setScrollIndex(idx, false)
             }
             replaceRoute(location, q)
+          })
+        } else if (isPageChanged) {
+          // 翻页后回到列表顶部，避免沿用上一页的浏览位置
+          void tick().then(() => {
+            musicList?.setScrollPosition(0)
           })
         }
         // console.log(_list)
