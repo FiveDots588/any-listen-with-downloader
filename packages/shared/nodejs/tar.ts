@@ -1,10 +1,11 @@
-import type { TarOptionsWithAliasesAsyncNoFile } from 'tar'
+import type { ExtractOptions } from 'tar'
 
-export const unpack = async (filePath: string, dist: string, opts: TarOptionsWithAliasesAsyncNoFile = {}) => {
-  const { x } = await import('tar')
-  return x({
+export const unpack = async (filePath: string, dist: string, opts?: ExtractOptions) => {
+  const { extract } = await import('tar')
+
+  return extract({
     file: filePath,
-    C: dist,
-    ...opts,
+    cwd: dist,
+    ...(opts ?? {}),
   })
 }

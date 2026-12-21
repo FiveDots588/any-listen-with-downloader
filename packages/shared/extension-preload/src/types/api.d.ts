@@ -773,6 +773,7 @@ declare global {
       | 'sv-se'
       | 'th-th'
       | 'tr-tr'
+      | 'vi-vn'
       | 'zh-cn'
       | 'zh-hk'
       | 'zh-tw'
@@ -846,7 +847,7 @@ declare global {
       'utf-8': string
     }
 
-    type AES_MODE = 'CBC_128_PKCS7Padding' | 'ECB_128_NoPadding'
+    type AES_MODE = 'CBC_128_PKCS7Padding' | 'ECB_128_PKCS7Padding'
     type RSA_PADDING = 'RSA_PKCS1_OAEP_PADDING' | 'RSA_NO_PADDING'
 
     interface MessageButton {
