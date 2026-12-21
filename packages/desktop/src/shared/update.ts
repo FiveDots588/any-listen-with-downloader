@@ -52,7 +52,7 @@ class UpdateEvent {
 const repoOwner = 'FiveDots588'
 const repoName = 'any-listen-with-downloader'
 const address = [
-  [`https://raw.githubusercontent.com/${repoOwner}/${repoName}/main/packages/desktop/publish/version.json`, 'direct'],
+  [`https://raw.githubusercontent.com/${repoOwner}/${repoName}/feat/music-download/packages/desktop/publish/version.json`, 'direct'],
   [`https://cdn.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
   [`https://fastly.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
   [`https://gcore.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
