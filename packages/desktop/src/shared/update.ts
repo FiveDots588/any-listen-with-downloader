@@ -49,17 +49,13 @@ class UpdateEvent {
   }
 }
 
-const enName = 'YW55LWxpc3Rlbg=='
-const name = Buffer.from(enName, 'base64').toString()
-const pkgName = `${name}-desktop`
+const repoOwner = 'FiveDots588'
+const repoName = 'any-listen-with-downloader'
 const address = [
-  [`https://raw.githubusercontent.com/${name}/${name}/main/packages/desktop/publish/version.json`, 'direct'],
-  [`https://registry.npmjs.org/@${name}/${pkgName}/latest`, 'npm'],
-  [`https://cdn.jsdelivr.net/gh/${name}/${name}/packages/desktop/publish/version.json`, 'direct'],
-  [`https://fastly.jsdelivr.net/gh/${name}/${name}/packages/desktop/publish/version.json`, 'direct'],
-  [`https://gcore.jsdelivr.net/gh/${name}/${name}/packages/desktop/publish/version.json`, 'direct'],
-  [`https://registry.npmmirror.com/@${name}/${pkgName}/latest`, 'npm'],
-  ['http://cdn.stsky.cn/any-listen/desktop/version.json', 'direct'],
+  [`https://raw.githubusercontent.com/${repoOwner}/${repoName}/main/packages/desktop/publish/version.json`, 'direct'],
+  [`https://cdn.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
+  [`https://fastly.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
+  [`https://gcore.jsdelivr.net/gh/${repoOwner}/${repoName}/packages/desktop/publish/version.json`, 'direct'],
 ] as const
 
 const getDirectInfo = async (url: string) => {
@@ -69,27 +65,10 @@ const getDirectInfo = async (url: string) => {
   })
 }
 
-const getNpmPkgInfo = async (url: string) => {
-  return request<{ versionInfo?: string }>(url).then(({ body }) => {
-    if (!body.versionInfo) throw new Error('failed')
-    const info = JSON.parse(body.versionInfo) as Partial<AnyListen.UpdateInfo>
-    if (info.version == null) throw new Error('failed')
-    return info as AnyListen.UpdateInfo
-  })
-}
 export const getUpdateInfo = async (index = 0): Promise<AnyListen.UpdateInfo> => {
-  const [url, source] = address[index]
-  let promise: Promise<AnyListen.UpdateInfo>
-  switch (source) {
-    case 'direct':
-      promise = getDirectInfo(url)
-      break
-    case 'npm':
-      promise = getNpmPkgInfo(url)
-      break
-  }
+  const [url] = address[index]
 
-  return promise.catch(async (err: Error) => {
+  return getDirectInfo(url).catch(async (err: Error) => {
     index++
     if (index >= address.length) throw err
     return getUpdateInfo(index)

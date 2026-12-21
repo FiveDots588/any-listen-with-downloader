@@ -38,7 +38,7 @@
         release: 'https://github.com/any-listen/any-listen-web-server/releases',
       }
     : {
-        release: 'https://github.com/any-listen/any-listen-desktop/releases',
+        release: 'https://github.com/FiveDots588/any-listen-with-downloader/releases',
       }
 
   let disabledIgnoreFailBtn = $state(false)

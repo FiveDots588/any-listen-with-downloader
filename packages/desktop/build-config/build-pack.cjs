@@ -54,8 +54,9 @@ const options = {
   publish: [
     {
       provider: 'github',
-      owner: 'any-listen',
-      repo: 'any-listen-desktop',
+      owner: 'FiveDots588',
+      repo: 'any-listen-with-downloader',
+      releaseType: 'release',
     },
   ],
 }
