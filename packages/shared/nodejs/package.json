@@ -2,12 +2,13 @@
   "name": "@shared/nodejs",
   "dependencies": {
     "@any-listen/common": "workspace:@shared/common@*",
+    "@tokenizer/range": "^1.0.1",
     "chokidar": "^6.0.1",
-    "fast-xml-parser": "^5.12.1",
-    "iconv-lite": "^0.7.3",
-    "jschardet": "^4.1.0",
-    "music-metadata": "^13.6.2",
-    "tar": "^8.1.10",
+    "fast-xml-parser": "^5.12.2",
+    "iconv-lite": "^1.1.0",
+    "jschardet": "^3.1.4",
+    "music-metadata": "^13.10.0",
+    "tar": "^8.2.3",
     "tunnel": "^0.0.6",
     "undici": "^8.14.1"
   },

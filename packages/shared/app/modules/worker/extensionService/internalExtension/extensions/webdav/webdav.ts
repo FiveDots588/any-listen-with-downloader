@@ -1,15 +1,13 @@
 import { createCache } from '@any-listen/common/cache'
-import { getMimeType } from '@any-listen/common/mime'
 import { isLikelyGarbage } from '@any-listen/common/utils'
-import { basename, extname, extnameRaw, sleep } from '@any-listen/nodejs'
+import { extnameRaw, sleep } from '@any-listen/nodejs'
 import { decodeString } from '@any-listen/nodejs/char'
-import { parseBufferMetadata } from '@any-listen/nodejs/music'
+import { createRemoteMetadataParser } from '@any-listen/nodejs/music'
 import { WebDAVClient } from '@any-listen/nodejs/webdav-client'
 
 import { hostContext, logcat } from './shared'
 import { debugLog, getEnabledCache, savePassword } from './utils'
 
-const cache = createCache({ max: 80, ttl: 60 * 1000, updateAgeOnGet: true })
 // 解析失败或无封面结果的短时负缓存，避免短时间内重复读取同一文件的元数据
 const negativeCache = createCache({ max: 200, ttl: 30 * 1000 })
 const getNegativeCacheKey = (path: string, type: 'meta' | 'full' | 'pic') => `${type}:${path}`
@@ -98,150 +96,23 @@ export const testDir = async (options: WebDAVClientOptions) => {
   })
 }
 
-const nextLenMap = {
-  0: 8 * 1024,
-  [8 * 1024]: 16 * 1024,
-  [16 * 1024]: 32 * 1024,
-  [32 * 1024]: 64 * 1024,
-  [64 * 1024]: 96 * 1024,
-  [96 * 1024]: 128 * 1024,
-  [128 * 1024]: 192 * 1024,
-  [192 * 1024]: 256 * 1024,
-}
-const MAX_META_LENGTH = 128 * 1024
-const MAX_TAG_SIZE = nextLenMap[192 * 1024] * 3
-// 单次元数据解析累积数据的硬上限，超过后直接放弃，避免异常文件导致无限读取
-const MAX_PARSE_DATA_LENGTH = MAX_TAG_SIZE + 512 * 1024
-const requestParseMetadata = async ({
-  webDAVClient,
-  path,
-  mimeType,
-  isMetaOnly = false,
-  needCache = false,
-  data = Buffer.alloc(0),
-  preLength = 0,
-  tagSize,
-  emptyMeta = false,
-  ext = extname(path).replace(/^\./, ''),
-}: {
-  webDAVClient: WebDAVClient
-  path: string
-  mimeType: string
-  isMetaOnly?: boolean
-  needCache?: boolean
-  data?: Buffer
-  preLength?: number
-  tagSize?: number
-  emptyMeta?: boolean
-  ext?: string
-}) => {
-  if (cache.has(path)) return cache.get<ReturnType<typeof parseBufferMetadata>>(path)!
-  const useTagSize = !!tagSize
-  let nextLength: number | undefined
-  if (tagSize) {
-    nextLength = tagSize
-  } else {
-    nextLength = nextLenMap[preLength]
-    if (!nextLength || (isMetaOnly && emptyMeta && nextLength > MAX_META_LENGTH)) return null
-  }
-  // 没有读取到新的数据区间，继续请求只会重复同一段内容，直接退出
-  if (nextLength <= preLength) return null
-  if (data.length >= MAX_PARSE_DATA_LENGTH) return null
-  void debugLog(`try length: ${nextLength}`)
-  data = Buffer.concat([data, await webDAVClient.getPartial(path, preLength, nextLength - 1)]) // first 8k
-  if (data.length > MAX_PARSE_DATA_LENGTH) return null
-  const metaHead = await parseBufferMetadata(data, mimeType, ext).catch((err: Error) => {
-    void debugLog(`parseBufferMetadata error: ${err.message}`)
-    if (err.message.includes('exceeds remaining file')) {
-      if (tagSize) {
-        tagSize = 0
-      } else {
-        const _tagSize = parseInt(/tag size (\d+)/.exec(err.message)?.[1] || '0', 10)
-        if (_tagSize > 0 && _tagSize < MAX_TAG_SIZE) {
-          tagSize = _tagSize + nextLength
-        }
-      }
-    }
-    return null
-  })
-  if (metaHead) {
-    if (metaHead.name || metaHead.singer || metaHead.albumName || (!isMetaOnly && metaHead.pic)) {
-      if (needCache) cache.set(path, metaHead)
-      return metaHead
-    }
-    emptyMeta = true
-  }
-  // 已经按标签大小完整读取过一次，仍未解析出元数据，停止重试，避免复用 tagSize 反复请求同一区间
-  if (useTagSize) return null
-  return requestParseMetadata({
-    webDAVClient,
-    path,
-    mimeType,
-    isMetaOnly,
-    needCache,
-    data,
-    preLength: nextLength,
-    tagSize,
-    emptyMeta,
-    ext,
-  })
-}
-let requestParseMetadataPromises = new Map<string, ReturnType<typeof requestParseMetadata>>()
-const handleParseMetadata = async (opts: {
-  webDAVClient: WebDAVClient
-  path: string
-  mimeType: string
-  isMetaOnly?: boolean
-  needCache?: boolean
-}) => {
-  if (cache.has(opts.path)) return cache.get<ReturnType<typeof parseBufferMetadata>>(opts.path)!
-  const negativeKey = getNegativeCacheKey(opts.path, opts.isMetaOnly ? 'meta' : 'full')
-  if (negativeCache.has(negativeKey)) return null
-  if (requestParseMetadataPromises.has(opts.path)) return requestParseMetadataPromises.get(opts.path)!
-  const promise = requestParseMetadata(opts)
-    .then((meta) => {
-      if (!meta) negativeCache.set(negativeKey, 1)
-      return meta
-    })
-    .finally(() => {
-      requestParseMetadataPromises.delete(opts.path)
-    })
-  requestParseMetadataPromises.set(opts.path, promise)
-  return promise
+let parseRemoteMetadata: ReturnType<typeof createRemoteMetadataParser>
+const parseFileMetadata = async (webDAVClient: WebDAVClient, path: string) => {
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+  parseRemoteMetadata ||= createRemoteMetadataParser()
+  const [url] = webDAVClient.getRequestOptions(path)
+  return parseRemoteMetadata(url, async (start, end) => webDAVClient.getPartial(path, start, end))
 }
 
-const buildMetaLog = (meta: Awaited<ReturnType<typeof handleParseMetadata>>) => {
+const buildMetaLog = (meta: Awaited<ReturnType<typeof parseFileMetadata>>) => {
   if (!meta) return 'meta is null'
   const { pic, ...rest } = meta
   return `${JSON.stringify(rest)}, pic: ${pic ? `format: ${pic.format}, size: ${pic.data.byteLength}` : 'null'}`
 }
-export const parseMusicMetadata = async (
-  options: WebDAVClientOptions,
-  path: string,
-  fileSize?: number,
-  ext = extname(path).replace(/^\./, '')
-) => {
-  const webDAVClient = createWebDAVClient(options)
-  const mimeType = getMimeType(basename(path))
-  const metaHead = await handleParseMetadata({ webDAVClient, path, mimeType, isMetaOnly: true, needCache: true })
-  void debugLog(`metaHead: ${buildMetaLog(metaHead)}`)
-  if (metaHead?.name || metaHead?.singer || metaHead?.albumName) return metaHead
-  if (!fileSize) {
-    const headers = await webDAVClient.getHead(path)
-    fileSize = parseInt(headers['content-length'] || '0', 10)
-    if (isNaN(fileSize) || !fileSize) {
-      logcat.error('Get file size error', path, headers)
-      return null
-    }
-  }
-  const data = await webDAVClient.getPartial(path, fileSize - 32 * 1024) // last 32k
-  const metaTail = await parseBufferMetadata(data, mimeType, ext).catch((err: Error) => {
-    void debugLog(`parseBufferMetadata error: ${err.message}`)
-    return null
-  })
-  void debugLog(`metaTail: ${buildMetaLog(metaTail)}`)
-  if (metaTail?.name || metaTail?.singer || metaTail?.albumName) return metaTail
-  return null
+export const parseMusicMetadata = async (options: WebDAVClientOptions, path: string) => {
+  const metadata = await parseFileMetadata(createWebDAVClient(options), path)
+  void debugLog(`metadata: ${buildMetaLog(metadata)}`)
+  return metadata
 }
 
 // const checkFile = async (webDAVClient: WebDAVClient, path: string) => {
@@ -297,14 +168,13 @@ const getMusicPicInternal = async (options: WebDAVClientOptions, path: string) =
   let pic = await getDirNamePic(webDAVClient, path)
   if (pic) return pic
 
-  const mimeType = getMimeType(basename(path))
-  const metaHead = await handleParseMetadata({ webDAVClient, path, mimeType, isMetaOnly: false, needCache: true })
-  if (metaHead?.pic) {
+  const metadata = await parseFileMetadata(webDAVClient, path)
+  if (metadata?.pic) {
     const filePath = new RegExp(`\\${extnameRaw(path)}$`)
-    const [type, ext] = metaHead.pic.format.split('/')
+    const [type, ext] = metadata.pic.format.split('/')
     if (type == 'image') {
       const [url] = webDAVClient.getRequestOptions(path.replace(filePath, `.${ext}`))
-      return hostContext.writeProxyCache(url, Buffer.from(metaHead.pic.data).toString('base64'), 'base64')
+      return hostContext.writeProxyCache(url, Buffer.from(metadata.pic.data).toString('base64'), 'base64')
     }
   }
 
@@ -323,7 +193,6 @@ export const getMusicLyric = async (options: WebDAVClientOptions, path: string) 
     if (lrc && !isLikelyGarbage(lrc)) return lrc
   }
 
-  const mimeType = getMimeType(basename(path))
-  const metaHead = await handleParseMetadata({ webDAVClient, path, mimeType, isMetaOnly: false, needCache: true })
-  return metaHead?.lyric || null
+  const metadata = await parseFileMetadata(webDAVClient, path)
+  return metadata?.lyric || null
 }

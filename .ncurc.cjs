@@ -1,4 +1,14 @@
-const minor = ['@types/node', 'typescript', 'electron', 'electron-debug']
+const minor = [
+  '@types/node',
+  'typescript',
+  'electron',
+  'electron-debug',
+  'jschardet',
+  '@babel/core',
+  '@babel/preset-env',
+  '@babel/runtime',
+  '@babel/plugin-transform-export-namespace-from',
+]
 const newest = ['oxfmt']
 const patch = []
 const ignore = ['@types/ws']

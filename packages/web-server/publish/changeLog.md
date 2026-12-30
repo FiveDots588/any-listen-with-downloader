@@ -8,6 +8,8 @@
 ### Improved
 
 - Improved the song matching mechanism.
+- Improved the remote song tag parsing mechanism for a higher parsing success rate ([#608](https://github.com/any-listen/any-listen/issues/608), @Borewit).
+- Error messages for failed lyric retrieval are no longer shown in the playback bar ([#613](https://github.com/any-listen/any-listen/issues/613)).
 
 ### Fixed
 
@@ -15,6 +17,7 @@
 - Fixed an issue where the rule was not escaped when adding a song to the disliked list ([#563](https://github.com/any-listen/any-listen/issues/563)).
 - Fixed an issue where the command list in the search box dropdown was not updated when switching languages ([#575](https://github.com/any-listen/any-listen/issues/575)).
 - Fixed an issue where the song information update time was not updated, which affects data merging in the data sync feature.
+- Fixed an issue where removing the currently playing song from the playlist did not automatically skip to the next song in non-shuffle playback mode.
 
 ### Extension System
 
@@ -32,6 +35,8 @@
 ### 优化
 
 - 优化歌曲匹配机制。
+- 优化远程歌曲标签解析机制，提高解析成功率（[#608](https://github.com/any-listen/any-listen/issues/608)，@Borewit）。
+- 歌词获取失败的错误消息不再显示到播放栏（[#613](https://github.com/any-listen/any-listen/issues/613)）。
 
 ### 修复
 
@@ -39,6 +44,7 @@
 - 修复添加不喜欢的歌曲时规则未转义的问题（[#563](https://github.com/any-listen/any-listen/issues/563)）。
 - 修复切换语言时，搜索框下拉命令列表未同步更新的问题（[#575](https://github.com/any-listen/any-listen/issues/575)）。
 - 修复歌曲信息更新时间未被更新的问题（这影响数据同步功能的数据合并）。
+- 修复非随机播放模式下移除播放列表内正在播放的歌曲时未自动切歌的问题。
 
 ### 扩展系统
 

@@ -85,7 +85,7 @@ const fixPath = (path?: string): string => {
   return path
 }
 
-type RequestOptions = Omit<Options, 'method'> & { path?: string; needHeader?: boolean }
+type RequestOptions = Omit<Options, 'method'> & { path?: string; needHeader?: boolean; needResponse?: boolean }
 
 export class WebDAVClient {
   private readonly options: WebDAVClientOptions
@@ -144,7 +144,10 @@ export class WebDAVClient {
     return path ? `${this.baseUrl}${path}` : this.baseUrl
   }
 
-  private async request<T = unknown>(method: Options['method'], { path, needHeader, ...options }: RequestOptions = {}) {
+  private async request<T = unknown>(
+    method: Options['method'],
+    { path, needHeader, needResponse, ...options }: RequestOptions = {}
+  ) {
     const headers = options.headers || {}
     if (this.authHeader) headers.Authorization = this.authHeader
     const url = this.getFullUrl(fixPath(path))
@@ -181,6 +184,7 @@ export class WebDAVClient {
     this.options.onDebugLog?.(
       `request: [${method} ${url} ${res.statusCode} ${contentType}] [${JSON.stringify(res.headers)}] ${options.needRaw ? res.raw.byteLength : res.body}`
     )
+    if (needResponse) return res as T
     return (options.needRaw ? res.raw : res.body) as T
   }
 
@@ -290,44 +294,14 @@ export class WebDAVClient {
   //   return res
   // }
 
-  async getPartial(path: string, start: number | null, end?: number | null) {
-    const startByte = start ?? 0
-    // 无意义的区间（负起点或结束位置小于起点）不发起请求，避免服务器忽略 Range 返回整个文件
-    if (startByte < 0 || (end != null && end < startByte)) {
-      this.options.onDebugLog?.(`getPartial: skip invalid range [${startByte}-${end ?? ''}]`)
-      return Buffer.alloc(0)
-    }
-    this.options.onDebugLog?.(`getPartial: [${path}] [${startByte}-${end ?? ''}]`)
-    const headers: Record<string, string> = { Range: `bytes=${startByte}-${end ?? ''}` }
-    if (this.authHeader) headers.Authorization = this.authHeader
-    const url = this.getFullUrl(fixPath(path))
-    const res = await request<Uint8Array>(url, {
-      method: 'GET',
+  async getPartial(path: string, start: number, end: number) {
+    this.options.onDebugLog?.(`getPartial: [${path}] [${start}-${end}]`)
+    return this.request<Response<unknown>>('GET', {
       needRaw: true,
-      headers,
+      needResponse: true,
+      path,
+      headers: { Range: `bytes=${start}-${end}` },
     })
-    this.options.onDebugLog?.(
-      `getPartial request: [GET ${url} ${res.statusCode}] [${JSON.stringify(res.headers)}] ${res.raw.byteLength}`
-    )
-    if (res.statusCode === 206) {
-      const contentRange = res.headers['content-range']
-      const match = contentRange ? /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(contentRange) : null
-      const rangeStart = match ? parseInt(match[1], 10) : NaN
-      const rangeEnd = match ? parseInt(match[2], 10) : NaN
-      if (isNaN(rangeStart) || rangeStart !== startByte || (end != null && rangeEnd > end)) {
-        throw new Error(
-          `unexpected content-range "${contentRange ?? ''}" for requested range [${startByte}-${end ?? ''}] [${url}]`
-        )
-      }
-      return Buffer.from(res.raw)
-    }
-    if (res.statusCode === 200) {
-      // 服务器忽略了 Range 并返回完整文件，这里按请求区间截断，避免把整首歌曲当作部分数据返回
-      const raw = Buffer.from(res.raw)
-      const sliceEnd = end == null ? raw.length : Math.min(end + 1, raw.length)
-      return raw.subarray(startByte, sliceEnd)
-    }
-    throw this.handleRequestError(url, 'GET', res.statusCode, '')
   }
 
   // async lock(path: string, lockToken?: string) {

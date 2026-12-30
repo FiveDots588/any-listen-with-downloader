@@ -1,6 +1,6 @@
 {
   "name": "desktop",
-  "version": "0.11.0-beta.6",
+  "version": "0.11.0-beta.7",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/any-listen/any-listen-desktop.git"
@@ -42,7 +42,7 @@
     "@any-listen/nodejs": "workspace:@shared/nodejs@*",
     "@any-listen/theme": "workspace:@shared/theme@*",
     "better-sqlite3": "^13.2.0",
-    "electron-log": "5.4.4",
+    "electron-log": "5.5.0",
     "electron-updater": "^6.8.11",
     "font-list": "^2.1.0",
     "message2call": "^2.0.3"
@@ -53,8 +53,8 @@
     "electron": "^43.10.1",
     "electron-builder": "26.18.0",
     "electron-debug": "^4.1.0",
-    "electron-to-chromium": "^1.5.513",
-    "tar": "^8.1.10",
-    "vite": "^8.4.4"
+    "electron-to-chromium": "^1.5.515",
+    "tar": "^8.2.3",
+    "vite": "^8.4.6"
   }
 }
