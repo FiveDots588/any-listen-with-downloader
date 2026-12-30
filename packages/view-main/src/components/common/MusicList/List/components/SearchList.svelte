@@ -88,9 +88,8 @@
     handleHide()
   }
   const handleHide = () => {
+    // 保留上次输入的关键词与搜索结果，下次唤起时直接带出
     visible = false
-    text = ''
-    resultList = []
   }
   const handleResize = () => {
     if (!visible) return
@@ -105,6 +104,8 @@
     void tick().then(() => {
       handleResize()
       domInput?.focus()
+      // 全选上次的关键词，方便直接键入新关键词替换
+      domInput?.select()
     })
   })
   $effect(() => {
